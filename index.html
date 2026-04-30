@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tracker de Casos</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #222222;
+    --border: #2e2e2e;
+    --border2: #3a3a3a;
+    --text: #f0f0f0;
+    --text2: #888;
+    --text3: #555;
+    --accent: #c8f060;
+    --accent-dim: #8aab30;
+    --danger: #ff5c5c;
+    --warn: #ffb347;
+    --info: #5cb8ff;
+    --ok: #5cffa0;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; min-height: 100vh; }
+
+  /* SETUP SCREEN */
+  #setup-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 2rem;
+  }
+  .setup-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 2.5rem; width: 100%; max-width: 520px;
+  }
+  .setup-logo { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 1.5rem; }
+  .setup-title { font-size: 22px; font-weight: 500; margin-bottom: 0.5rem; }
+  .setup-sub { color: var(--text2); font-size: 13px; line-height: 1.6; margin-bottom: 2rem; }
+  .setup-sub a { color: var(--info); text-decoration: none; }
+  .setup-sub a:hover { text-decoration: underline; }
+  .setup-steps { counter-reset: step; margin-bottom: 1.5rem; }
+  .setup-step { display: flex; gap: 12px; margin-bottom: 14px; align-items: flex-start; }
+  .step-num {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 50%; width: 24px; height: 24px; min-width: 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; color: var(--accent); margin-top: 2px;
+  }
+  .step-text { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .step-text strong { color: var(--text); }
+  .setup-input-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.25rem; }
+  .setup-input { width: 100%; background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 14px; color: var(--text); font-family: var(--mono); font-size: 13px; outline: none; transition: border-color 0.15s; }
+  .setup-input:focus { border-color: var(--accent); }
+  .setup-input::placeholder { color: var(--text3); }
+  .setup-btn { width: 100%; background: var(--accent); color: #0f0f0f; border: none; border-radius: var(--radius-sm); padding: 12px; font-family: var(--sans); font-weight: 500; font-size: 14px; cursor: pointer; transition: opacity 0.15s; }
+  .setup-btn:hover { opacity: 0.88; }
+  .setup-error { color: var(--danger); font-size: 12px; font-family: var(--mono); margin-top: 8px; display: none; }
+
+  /* APP */
+  #app-screen { display: none; max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+  .app-logo { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; }
+  .topbar-right { display: flex; gap: 10px; align-items: center; }
+  .sync-status { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .sync-status.syncing { color: var(--warn); }
+  .sync-status.ok { color: var(--ok); }
+  .sync-status.err { color: var(--danger); }
+  .btn-new { background: var(--accent); color: #0f0f0f; border: none; border-radius: var(--radius-sm); padding: 8px 16px; font-family: var(--sans); font-weight: 500; font-size: 13px; cursor: pointer; transition: opacity 0.15s; }
+  .btn-new:hover { opacity: 0.85; }
+
+  /* METRICS */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; }
+  .metric-label { font-size: 11px; color: var(--text3); font-family: var(--mono); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+  .metric-value { font-size: 28px; font-weight: 300; color: var(--text); font-family: var(--mono); }
+  .metric-value.warn { color: var(--warn); }
+  .metric-value.danger { color: var(--danger); }
+
+  /* ALERT BANNER */
+  .alert-banner { background: rgba(255,179,71,0.08); border: 1px solid rgba(255,179,71,0.3); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 1rem; font-size: 13px; color: var(--warn); display: none; line-height: 1.5; }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 6px; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+  .filter-btn { font-size: 12px; font-family: var(--mono); padding: 5px 12px; border: 1px solid var(--border); border-radius: 20px; background: transparent; color: var(--text2); cursor: pointer; transition: all 0.15s; letter-spacing: 0.5px; }
+  .filter-btn:hover { border-color: var(--border2); color: var(--text); }
+  .filter-btn.active { background: var(--surface2); border-color: var(--border2); color: var(--text); }
+  .search-wrap { margin-left: auto; }
+  .search-input { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 5px 14px; color: var(--text); font-family: var(--mono); font-size: 12px; outline: none; width: 180px; transition: border-color 0.15s; }
+  .search-input:focus { border-color: var(--border2); }
+  .search-input::placeholder { color: var(--text3); }
+
+  /* CASES */
+  .case-list { display: flex; flex-direction: column; gap: 6px; }
+  .case-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start;
+  }
+  .case-card:hover { border-color: var(--border2); background: var(--surface2); }
+  .case-card.alerted { border-left: 2px solid var(--warn); }
+  .case-card.overdue { border-left: 2px solid var(--danger); }
+  .case-title-row { display: flex; gap: 8px; align-items: center; margin-bottom: 5px; flex-wrap: wrap; }
+  .case-title { font-weight: 500; font-size: 14px; color: var(--text); }
+  .case-company { font-size: 12px; color: var(--text2); margin-bottom: 8px; font-family: var(--mono); }
+  .case-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge { font-size: 10px; font-family: var(--mono); padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px; text-transform: uppercase; font-weight: 500; }
+  .badge-alta { background: rgba(255,92,92,0.15); color: var(--danger); }
+  .badge-media { background: rgba(255,179,71,0.15); color: var(--warn); }
+  .badge-baja { background: rgba(92,255,160,0.12); color: var(--ok); }
+  .badge-esperando { background: rgba(92,184,255,0.12); color: var(--info); }
+  .badge-progreso { background: rgba(200,240,96,0.12); color: var(--accent); }
+  .badge-cerrado { background: rgba(136,136,136,0.12); color: var(--text2); }
+  .case-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .days-chip { font-family: var(--mono); font-size: 11px; padding: 3px 10px; border-radius: 4px; }
+  .days-ok { background: rgba(92,255,160,0.1); color: var(--ok); }
+  .days-warn { background: rgba(255,179,71,0.1); color: var(--warn); }
+  .days-danger { background: rgba(255,92,92,0.1); color: var(--danger); }
+  .deadline-chip { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .deadline-chip.overdue { color: var(--danger); }
+  .history-count { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+  .empty-state { text-align: center; padding: 4rem 1rem; color: var(--text3); font-family: var(--mono); font-size: 13px; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 1rem;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 1.75rem; width: 100%; max-width: 540px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+  .modal-title { font-size: 16px; font-weight: 500; }
+  .close-btn { background: none; border: none; color: var(--text2); font-size: 20px; cursor: pointer; padding: 2px 8px; border-radius: 4px; transition: background 0.15s; }
+  .close-btn:hover { background: var(--surface2); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-group { margin-bottom: 12px; }
+  .form-label { font-size: 11px; font-family: var(--mono); color: var(--text3); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; display: block; }
+  .form-input, .form-select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; color: var(--text); font-family: var(--sans); font-size: 13px; outline: none; transition: border-color 0.15s; }
+  .form-input:focus, .form-select:focus { border-color: var(--border2); }
+  .form-input::placeholder { color: var(--text3); }
+  .form-select option { background: var(--surface2); }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1.25rem; }
+  .btn-save { background: var(--accent); color: #0f0f0f; border: none; border-radius: var(--radius-sm); padding: 9px 18px; font-family: var(--sans); font-weight: 500; font-size: 13px; cursor: pointer; transition: opacity 0.15s; }
+  .btn-save:hover { opacity: 0.85; }
+  .btn-cancel { background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 18px; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+  .btn-cancel:hover { border-color: var(--border2); color: var(--text); }
+  .btn-delete { background: transparent; color: var(--danger); border: 1px solid rgba(255,92,92,0.3); border-radius: var(--radius-sm); padding: 7px 14px; font-size: 12px; font-family: var(--mono); cursor: pointer; transition: all 0.15s; }
+  .btn-delete:hover { background: rgba(255,92,92,0.08); }
+
+  /* HISTORY */
+  .history-section { border-top: 1px solid var(--border); padding-top: 1.25rem; margin-top: 1.25rem; }
+  .history-label { font-size: 11px; font-family: var(--mono); color: var(--text3); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .history-item { display: flex; gap: 10px; margin-bottom: 12px; }
+  .h-line { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .h-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border2); margin-top: 3px; flex-shrink: 0; }
+  .h-tail { width: 1px; flex: 1; background: var(--border); min-height: 16px; }
+  .h-content { flex: 1; padding-bottom: 4px; }
+  .h-date { font-size: 11px; font-family: var(--mono); color: var(--text3); margin-bottom: 2px; }
+  .h-text { font-size: 13px; color: var(--text2); line-height: 1.5; }
+  .history-add { display: flex; gap: 8px; margin-top: 8px; }
+  .history-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; color: var(--text); font-family: var(--sans); font-size: 13px; outline: none; transition: border-color 0.15s; }
+  .history-input:focus { border-color: var(--border2); }
+  .history-input::placeholder { color: var(--text3); }
+  .btn-add-h { background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 8px 14px; color: var(--text2); font-size: 12px; font-family: var(--mono); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .btn-add-h:hover { color: var(--text); border-color: var(--accent); }
+
+  /* LOADING */
+  .loading { display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: var(--mono); font-size: 12px; color: var(--text3); letter-spacing: 2px; }
+
+  @media (max-width: 600px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .form-row { grid-template-columns: 1fr; }
+    #app-screen { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading-screen" class="loading">CARGANDO...</div>
+
+<!-- SETUP -->
+<div id="setup-screen" style="display:none;">
+  <div class="setup-card">
+    <div class="setup-logo">// TRACKER</div>
+    <div class="setup-title">Configuración inicial</div>
+    <div class="setup-sub">
+      Para guardar tus casos en la nube y acceder desde cualquier dispositivo, usamos <a href="https://jsonbin.io" target="_blank">JSONBin.io</a> (gratis).
+    </div>
+    <div class="setup-steps">
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-text">Entrá a <a href="https://jsonbin.io" target="_blank" style="color:var(--info);">jsonbin.io</a> y creá una cuenta gratuita.</div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-text">Andá a <strong>API Keys</strong> y copiá tu <strong>Master Key</strong> (empieza con <code style="color:var(--accent);">$2b$...</code>).</div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-text">Pegá la key abajo. La primera vez se crea automáticamente tu base de datos.</div>
+      </div>
+    </div>
+    <div class="setup-input-row">
+      <input class="setup-input" id="api-key-input" type="password" placeholder="$2b$10$...tu API key de JSONBin...">
+    </div>
+    <button class="setup-btn" onclick="initWithKey()">Conectar y empezar →</button>
+    <div class="setup-error" id="setup-error">No se pudo conectar. Verificá la API key.</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen" style="display:none;">
+  <div class="topbar">
+    <div class="app-logo">// Tracker de Casos</div>
+    <div class="topbar-right">
+      <span class="sync-status" id="sync-status">— sincronizado</span>
+      <button class="btn-new" onclick="openNew()">+ Nuevo caso</button>
+    </div>
+  </div>
+
+  <div class="metrics" id="metrics"></div>
+  <div class="alert-banner" id="alert-banner"></div>
+
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all',this)">todos</button>
+    <button class="filter-btn" onclick="setFilter('esperando',this)">esperando</button>
+    <button class="filter-btn" onclick="setFilter('progreso',this)">en progreso</button>
+    <button class="filter-btn" onclick="setFilter('cerrado',this)">cerrados</button>
+    <button class="filter-btn" onclick="setFilter('alerta',this)">⚠ alertas</button>
+    <div class="search-wrap">
+      <input class="search-input" type="text" id="search-input" placeholder="buscar..." oninput="renderList()">
+    </div>
+  </div>
+
+  <div class="case-list" id="case-list"></div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeIfOverlay(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Nuevo caso</span>
+      <button class="close-btn" onclick="closeModal()">×</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Título del caso</label>
+        <input class="form-input" id="f-title" type="text" placeholder="Descripción breve">
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Empresa / Contacto</label>
+        <input class="form-input" id="f-company" type="text" placeholder="Empresa S.A.">
+      </div>
+    </div>
+    <div class="form-row" style="margin-top:12px;">
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Prioridad</label>
+        <select class="form-select" id="f-priority">
+          <option value="alta">Alta</option>
+          <option value="media" selected>Media</option>
+          <option value="baja">Baja</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Estado</label>
+        <select class="form-select" id="f-status">
+          <option value="esperando">Esperando respuesta</option>
+          <option value="progreso">En progreso</option>
+          <option value="cerrado">Cerrado</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row" style="margin-top:12px;">
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Fecha límite</label>
+        <input class="form-input" id="f-deadline" type="date">
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label">Alertar si no hay movimiento en (días)</label>
+        <input class="form-input" id="f-alert-days" type="number" min="1" max="90" value="5">
+      </div>
+    </div>
+    <div class="form-group" style="margin-top:12px;">
+      <label class="form-label">Nota inicial</label>
+      <input class="form-input" id="f-note" type="text" placeholder="Contexto del caso, primer contacto...">
+    </div>
+    <div class="form-actions" id="form-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveCase()">Guardar</button>
+    </div>
+
+    <div class="history-section" id="history-section" style="display:none;">
+      <div class="history-label">Historial</div>
+      <div id="history-items"></div>
+      <div class="history-add">
+        <input class="history-input" id="history-input" type="text" placeholder="Registrar acción, mail enviado, respuesta recibida...">
+        <button class="btn-add-h" onclick="addHistory()">Agregar</button>
+      </div>
+      <div style="margin-top:1rem; display:flex; justify-content:flex-end;">
+        <button class="btn-delete" onclick="deleteCase()">Eliminar caso</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const JSONBIN_BASE = 'https://api.jsonbin.io/v3';
+let API_KEY = '';
+let BIN_ID = '';
+let cases = [];
+let currentFilter = 'all';
+let editingId = null;
+let saveTimeout = null;
+
+function today() { return new Date().toISOString().split('T')[0]; }
+function daysSince(d) { return Math.floor((new Date() - new Date(d)) / 86400000); }
+function daysUntil(d) { return Math.floor((new Date(d) - new Date()) / 86400000); }
+function isAlerted(c) {
+  if (c.status === 'cerrado') return false;
+  const last = (c.history && c.history.length) ? c.history[c.history.length-1].date : c.created;
+  return daysSince(last) >= (c.alertDays || 5);
+}
+function isOverdue(c) { return c.deadline && c.status !== 'cerrado' && daysUntil(c.deadline) < 0; }
+
+function setSyncStatus(state, text) {
+  const el = document.getElementById('sync-status');
+  el.className = 'sync-status ' + state;
+  el.textContent = text;
+}
+
+async function fetchBin() {
+  const r = await fetch(`${JSONBIN_BASE}/b/${BIN_ID}/latest`, { headers: { 'X-Master-Key': API_KEY } });
+  if (!r.ok) throw new Error('fetch failed');
+  const data = await r.json();
+  return data.record.cases || [];
+}
+
+async function pushBin() {
+  setSyncStatus('syncing', '↑ guardando...');
+  try {
+    await fetch(`${JSONBIN_BASE}/b/${BIN_ID}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Master-Key': API_KEY },
+      body: JSON.stringify({ cases })
+    });
+    setSyncStatus('ok', '✓ sincronizado');
+  } catch(e) { setSyncStatus('err', '✗ error al guardar'); }
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(pushBin, 800);
+}
+
+async function initWithKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key) return;
+  API_KEY = key;
+  document.getElementById('setup-error').style.display = 'none';
+
+  const savedBinId = localStorage.getItem('tracker_bin_id_v1');
+  if (savedBinId) {
+    BIN_ID = savedBinId;
+    try {
+      cases = await fetchBin();
+      localStorage.setItem('tracker_api_key_v1', API_KEY);
+      startApp();
+      return;
+    } catch(e) { BIN_ID = ''; }
+  }
+
+  try {
+    const r = await fetch(`${JSONBIN_BASE}/b`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Master-Key': API_KEY, 'X-Bin-Name': 'tracker-casos', 'X-Bin-Private': 'true' },
+      body: JSON.stringify({ cases: [] })
+    });
+    if (!r.ok) throw new Error();
+    const data = await r.json();
+    BIN_ID = data.metadata.id;
+    localStorage.setItem('tracker_bin_id_v1', BIN_ID);
+    localStorage.setItem('tracker_api_key_v1', API_KEY);
+    cases = [];
+    startApp();
+  } catch(e) {
+    document.getElementById('setup-error').style.display = 'block';
+  }
+}
+
+async function tryAutoLogin() {
+  const key = localStorage.getItem('tracker_api_key_v1');
+  const bin = localStorage.getItem('tracker_bin_id_v1');
+  if (!key || !bin) {
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('setup-screen').style.display = 'flex';
+    return;
+  }
+  API_KEY = key; BIN_ID = bin;
+  try {
+    cases = await fetchBin();
+    startApp();
+  } catch(e) {
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('setup-screen').style.display = 'flex';
+  }
+}
+
+function startApp() {
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  setSyncStatus('ok', '✓ sincronizado');
+  render();
+}
+
+function render() { renderMetrics(); renderBanner(); renderList(); }
+
+function renderMetrics() {
+  const active = cases.filter(c => c.status !== 'cerrado');
+  const waiting = cases.filter(c => c.status === 'esperando').length;
+  const alerted = cases.filter(isAlerted).length;
+  const overdue = cases.filter(isOverdue).length;
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">Activos</div><div class="metric-value">${active.length}</div></div>
+    <div class="metric"><div class="metric-label">Esperando</div><div class="metric-value">${waiting}</div></div>
+    <div class="metric"><div class="metric-label">Sin movimiento</div><div class="metric-value ${alerted>0?'warn':''}">${alerted}</div></div>
+    <div class="metric"><div class="metric-label">Vencidos</div><div class="metric-value ${overdue>0?'danger':''}">${overdue}</div></div>`;
+}
+
+function renderBanner() {
+  const alerted = cases.filter(isAlerted);
+  const el = document.getElementById('alert-banner');
+  if (!alerted.length) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.innerHTML = `⚠ ${alerted.length} caso(s) sin movimiento: <strong>${alerted.map(c=>c.title).join(', ')}</strong>. Considerá hacer seguimiento.`;
+}
+
+function renderList() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  let filtered = cases.filter(c => {
+    const m = !search || c.title.toLowerCase().includes(search) || (c.company||'').toLowerCase().includes(search);
+    if (!m) return false;
+    if (currentFilter === 'all') return true;
+    if (currentFilter === 'alerta') return isAlerted(c);
+    return c.status === currentFilter;
+  });
+  filtered.sort((a,b) => {
+    if (isAlerted(a) !== isAlerted(b)) return isAlerted(a) ? -1 : 1;
+    if (isOverdue(a) !== isOverdue(b)) return isOverdue(a) ? -1 : 1;
+    const p = {alta:0,media:1,baja:2};
+    return (p[a.priority]||1)-(p[b.priority]||1);
+  });
+  const el = document.getElementById('case-list');
+  if (!filtered.length) { el.innerHTML = '<div class="empty-state">sin casos en esta vista.</div>'; return; }
+  el.innerHTML = filtered.map(c => {
+    const last = (c.history&&c.history.length) ? c.history[c.history.length-1].date : c.created;
+    const days = daysSince(last);
+    const alertDays = c.alertDays||5;
+    const dCls = days>=alertDays?'days-danger':days>=(alertDays*0.6)|0?'days-warn':'days-ok';
+    const cardCls = isOverdue(c)?'overdue':isAlerted(c)?'alerted':'';
+    const sLabel = c.status==='esperando'?'esperando':c.status==='progreso'?'en progreso':'cerrado';
+    const sBadge = c.status==='esperando'?'badge-esperando':c.status==='progreso'?'badge-progreso':'badge-cerrado';
+    let dlHtml = '';
+    if (c.deadline) {
+      const d = daysUntil(c.deadline);
+      const dlLabel = d<0?`venció hace ${Math.abs(d)}d`:d===0?'vence hoy':`vence en ${d}d`;
+      dlHtml = `<span class="deadline-chip ${d<0?'overdue':''}">${dlLabel}</span>`;
+    }
+    return `<div class="case-card ${cardCls}" onclick="openCase('${c.id}')">
+      <div>
+        <div class="case-title-row"><span class="case-title">${c.title}</span></div>
+        <div class="case-company">${c.company||'—'}</div>
+        <div class="case-badges">
+          <span class="badge badge-${c.priority}">${c.priority}</span>
+          <span class="badge ${sBadge}">${sLabel}</span>
+          ${c.history&&c.history.length?`<span class="history-count">${c.history.length} registros</span>`:''}
+        </div>
+      </div>
+      <div class="case-right">
+        ${dlHtml}
+        <span class="days-chip ${dCls}">${days===0?'hoy':days+'d sin mov.'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function openNew() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Nuevo caso';
+  document.getElementById('f-title').value='';
+  document.getElementById('f-company').value='';
+  document.getElementById('f-priority').value='media';
+  document.getElementById('f-status').value='esperando';
+  document.getElementById('f-deadline').value='';
+  document.getElementById('f-alert-days').value='5';
+  document.getElementById('f-note').value='';
+  document.getElementById('history-section').style.display='none';
+  document.getElementById('form-actions').style.display='flex';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('f-title').focus(),100);
+}
+
+function openCase(id) {
+  const c = cases.find(x=>x.id===id);
+  if (!c) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = c.title;
+  document.getElementById('f-title').value=c.title;
+  document.getElementById('f-company').value=c.company||'';
+  document.getElementById('f-priority').value=c.priority;
+  document.getElementById('f-status').value=c.status;
+  document.getElementById('f-deadline').value=c.deadline||'';
+  document.getElementById('f-alert-days').value=c.alertDays||5;
+  document.getElementById('f-note').value='';
+  document.getElementById('history-section').style.display='block';
+  document.getElementById('form-actions').style.display='flex';
+  renderHistory(c);
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function renderHistory(c) {
+  const items = c.history||[];
+  if (!items.length) { document.getElementById('history-items').innerHTML='<div style="font-size:12px;color:var(--text3);margin-bottom:12px;font-family:var(--mono);">sin registros aún.</div>'; return; }
+  document.getElementById('history-items').innerHTML = items.map((h,i)=>`
+    <div class="history-item">
+      <div class="h-line"><div class="h-dot"></div>${i<items.length-1?'<div class="h-tail"></div>':''}</div>
+      <div class="h-content"><div class="h-date">${h.date}</div><div class="h-text">${h.text}</div></div>
+    </div>`).join('');
+}
+
+function saveCase() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { document.getElementById('f-title').focus(); return; }
+  const note = document.getElementById('f-note').value.trim();
+  if (editingId) {
+    const c = cases.find(x=>x.id===editingId);
+    if (c) {
+      c.title=title; c.company=document.getElementById('f-company').value.trim();
+      c.priority=document.getElementById('f-priority').value;
+      c.status=document.getElementById('f-status').value;
+      c.deadline=document.getElementById('f-deadline').value||null;
+      c.alertDays=parseInt(document.getElementById('f-alert-days').value)||5;
+      if (note) { c.history=c.history||[]; c.history.push({date:today(),text:note}); }
+    }
+  } else {
+    cases.push({
+      id: Date.now().toString(), title,
+      company: document.getElementById('f-company').value.trim(),
+      priority: document.getElementById('f-priority').value,
+      status: document.getElementById('f-status').value,
+      deadline: document.getElementById('f-deadline').value||null,
+      alertDays: parseInt(document.getElementById('f-alert-days').value)||5,
+      created: today(),
+      history: note?[{date:today(),text:note}]:[]
+    });
+  }
+  scheduleSave(); closeModal(); render();
+}
+
+function addHistory() {
+  const input = document.getElementById('history-input');
+  const text = input.value.trim();
+  if (!text||!editingId) return;
+  const c = cases.find(x=>x.id===editingId);
+  if (!c) return;
+  c.history=c.history||[];
+  c.history.push({date:today(),text});
+  input.value='';
+  scheduleSave(); render(); renderHistory(c);
+}
+
+function deleteCase() {
+  if (!editingId||!confirm('¿Eliminar este caso?')) return;
+  cases=cases.filter(x=>x.id!==editingId);
+  scheduleSave(); closeModal(); render();
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); editingId=null; }
+function closeIfOverlay(e) { if (e.target===document.getElementById('modal-overlay')) closeModal(); }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+document.getElementById('history-input')?.addEventListener('keydown', e=>{ if(e.key==='Enter') addHistory(); });
+
+tryAutoLogin();
+</script>
+</body>
+</html>
